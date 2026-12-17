@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>百鬼初阵 · 日本妖怪对战原型</title>
+  <style>
+    :root {
+      --bg: #141218;
+      --panel: #1f1b26;
+      --panel-2: #292334;
+      --text: #f3efe8;
+      --muted: #b4acc0;
+      --accent: #e05a47;
+      --ice: #63c5da;
+      --gold: #e6b85c;
+      --hp: #48c78e;
+      --mp: #5b8def;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top, #251e33 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      letter-spacing: 1px;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+    .picker {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .pick-btn {
+      text-align: left;
+      background: var(--panel);
+      border: 1px solid #3a324a;
+      border-radius: 12px;
+      padding: 14px;
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .pick-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--gold);
+    }
+    .pick-btn.active {
+      border-color: var(--accent);
+      background: var(--panel-2);
+    }
+    .pick-name { font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+    .pick-desc { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+    .arena {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) {
+      .arena { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid #352e44;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #332b42;
+      color: var(--gold);
+    }
+    .tag-freeze {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(99, 197, 218, 0.18);
+      color: var(--ice);
+      margin-left: 6px;
+    }
+    .bar-row { margin: 8px 0; }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .bar {
+      height: 10px;
+      background: #120f18;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar > div { height: 100%; transition: width 0.25s ease; }
+    .hp-fill { background: var(--hp); }
+    .mp-fill { background: var(--mp); }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    button.act {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid #483f5c;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button.act:hover:not(:disabled) {
+      border-color: var(--gold);
+      background: #352d46;
+    }
+    button.act:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.restart {
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .log {
+      background: #0f0d14;
+      border: 1px solid #2b2538;
+      border-radius: 12px;
+      padding: 14px;
+      height: 210px;
+      overflow-y: auto;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #dfd9ea;
+    }
+    .log p { margin: 0 0 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>百鬼初阵 · 日本妖怪对战原型</h1>
+    <div class="sub">选择出战妖怪开始对战（纯前端本地运行，可直接双击 HTML 打开）</div>
+
+    <div class="picker" id="picker"></div>
+
+    <div class="arena">
+      <div class="card" id="playerCard"></div>
+      <div class="card" id="enemyCard"></div>
+    </div>
+
+    <div class="actions" id="actions"></div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <script>
+    const ROSTER = {
+      kappa: {
+        name: "河童",
+        role: "水泽灵妖 · 攻守均衡",
+        desc: "技能【水涡回春】造成 90% 伤害并回复 22 HP",
+        maxHp: 120, atk: 24, def: 16, maxMp: 60, mp: 20,
+        skillName: "水涡回春", skillCost: 25, skillPower: 90,
+        inflictsFreeze: false, selfHeal: 22
+      },
+      yukionna: {
+        name: "雪女",
+        role: "寒冰精怪 · 控场先手",
+        desc: "技能【冰封千里】造成 125% 伤害并冻结敌方 1 回合",
+        maxHp: 105, atk: 26, def: 12, maxMp: 60, mp: 25,
+        skillName: "冰封千里", skillCost: 30, skillPower: 125,
+        inflictsFreeze: true, selfHeal: 0
+      },
+      shuten: {
+        name: "酒吞童子",
+        role: "大江山鬼王 · 重击爆发",
+        desc: "技能【鬼王醉击】造成 175% 高额物理重击",
+        maxHp: 135, atk: 32, def: 14, maxMp: 60, mp: 20,
+        skillName: "鬼王醉击", skillCost: 35, skillPower: 175,
+        inflictsFreeze: false, selfHeal: 0
+      }
+    };
+
+    let selectedKey = "kappa";
+    let player, enemy, turn, gameOver;
+
+    function makeUnit(key) {
+      const base = ROSTER[key];
+      return {
+        ...base,
+        hp: base.maxHp,
+        guarding: false,
+        frozenTurns: 0
+      };
+    }
+
+    function appendLog(msg) {
+      const logEl = document.getElementById("log");
+      const p = document.createElement("p");
+      p.textContent = msg;
+      logEl.appendChild(p);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function calcDamage(rawAtk, def, powerPct, isGuarding) {
+      let dmg = Math.round(rawAtk * (powerPct / 100) - def * 0.45);
+      if (dmg < 4) dmg = 4;
+      if (isGuarding) dmg = Math.max(1, Math.floor(dmg / 2));
+      return dmg;
+    }
+
+    function addMp(unit, amount) {
+      unit.mp = Math.min(unit.maxMp, unit.mp + amount);
+    }
+
+    function renderPicker() {
+      const picker = document.getElementById("picker");
+      picker.innerHTML = "";
+      Object.entries(ROSTER).forEach(([key, u]) => {
+        const btn = document.createElement("button");
+        btn.className = "pick-btn" + (key === selectedKey ? " active" : "");
+        btn.innerHTML = `<div class="pick-name">${u.name} <span style="font-size:12px;color:#e6b85c;font-weight:400">HP ${u.maxHp}</span></div><div class="pick-desc">${u.desc}</div>`;
+        btn.onclick = () => {
+          selectedKey = key;
+          startBattle();
+        };
+        picker.appendChild(btn);
+      });
+    }
+
+    function renderCard(el, unit, sideLabel) {
+      const hpPct = Math.max(0, Math.round((unit.hp / unit.maxHp) * 100));
+      const mpPct = Math.max(0, Math.round((unit.mp / unit.maxMp) * 100));
+      const freezeTag = unit.frozenTurns > 0 ? `<span class="tag-freeze">寒气 ${unit.frozenTurns} 回合</span>` : "";
+      const guardTag = unit.guarding ? `<span class="badge" style="margin-left:6px">结界减伤</span>` : "";
+
+      el.innerHTML = `
+        <div class="card-header">
+          <div><strong>${unit.name}</strong>${freezeTag}${guardTag}</div>
+          <span class="badge">${sideLabel}</span>
+        </div>
+        <div style="font-size:12px;color:#b4acc0;margin-bottom:8px">${unit.role} · 攻 ${unit.atk} / 防 ${unit.def}</div>
+        <div class="bar-row">
+          <div class="bar-label"><span>生命 (HP)</span><span>${unit.hp} / ${unit.maxHp}</span></div>
+          <div class="bar"><div class="hp-fill" style="width:${hpPct}%"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label"><span>灵力 (MP)</span><span>${unit.mp} / ${unit.maxMp}</span></div>
+          <div class="bar"><div class="mp-fill" style="width:${mpPct}%"></div></div>
+        </div>
+      `;
+    }
+
+    function renderActions() {
+      const actEl = document.getElementById("actions");
+      actEl.innerHTML = "";
+
+      if (gameOver) {
+        const btn = document.createElement("button");
+        btn.className = "act restart";
+        btn.textContent = "再来一局";
+        btn.onclick = startBattle;
+        actEl.appendChild(btn);
+        return;
+      }
+
+      const atkBtn = document.createElement("button");
+      atkBtn.className = "act";
+      atkBtn.textContent = "妖袭（普攻 +15灵力）";
+      atkBtn.onclick = () => onPlayerTurn("attack");
+
+      const skillBtn = document.createElement("button");
+      skillBtn.className = "act";
+      skillBtn.textContent = `${player.skillName}（消耗 ${player.skillCost} 灵力）`;
+      skillBtn.disabled = player.mp < player.skillCost;
+      skillBtn.onclick = () => onPlayerTurn("skill");
+
+      const guardBtn = document.createElement("button");
+      guardBtn.className = "act";
+      guardBtn.textContent = "结界防御（减伤 +20灵力）";
+      guardBtn.onclick = () => onPlayerTurn("guard");
+
+      actEl.append(atkBtn, skillBtn, guardBtn);
+    }
+
+    function updateUI() {
+      renderPicker();
+      renderCard(document.getElementById("playerCard"), player, "我方出战");
+      renderCard(document.getElementById("enemyCard"), enemy, "敌方妖怪");
+      renderActions();
+    }
+
+    function executeAction(actor, target, action) {
+      actor.guarding = false;
+
+      if (actor.frozenTurns > 0) {
+        actor.frozenTurns -= 1;
+        addMp(actor, 10);
+        appendLog(`>> ${actor.name} 被寒气冻结，本回合无法行动！（灵力 +10）`);
+        return;
+      }
+
+      if (action === "attack") {
+        const dmg = calcDamage(actor.atk, target.def, 100, target.guarding);
+        target.hp = Math.max(0, target.hp - dmg);
+        addMp(actor, 15);
+        appendLog(`>> ${actor.name} 发动【妖袭】，对 ${target.name} 造成 ${dmg} 点伤害！（灵力 +15）`);
+      } else if (action === "skill") {
+        actor.mp -= actor.skillCost;
+        const dmg = calcDamage(actor.atk, target.def, actor.skillPower, target.guarding);
+        target.hp = Math.max(0, target.hp - dmg);
+        appendLog(`>> ${actor.name} 施展【${actor.skillName}】，对 ${target.name} 造成 ${dmg} 点伤害！`);
+
+        if (actor.selfHeal > 0) {
+          const before = actor.hp;
+          actor.hp = Math.min(actor.maxHp, actor.hp + actor.selfHeal);
+          appendLog(`   恢复了 ${actor.hp - before} 点生命（${before} -> ${actor.hp}）！`);
+        }
+        if (actor.inflictsFreeze && target.hp > 0) {
+          target.frozenTurns = 1;
+          appendLog(`   ${target.name} 被寒气侵蚀，下回合将无法行动！`);
+        }
+      } else {
+        actor.guarding = true;
+        addMp(actor, 20);
+        appendLog(`>> ${actor.name} 摆出【结界防御】姿态，本回合受到的伤害减半！（灵力 +20）`);
+      }
+    }
+
+    function chooseEnemyAction() {
+      if (enemy.mp >= enemy.skillCost && Math.random() < 0.65) return "skill";
+      if (enemy.hp < enemy.maxHp / 3 && Math.random() < 0.35) return "guard";
+      return "attack";
+    }
+
+    function checkEnd() {
+      if (enemy.hp <= 0) {
+        gameOver = true;
+        appendLog(`🎉 胜利！${player.name} 击败了 ${enemy.name}！`);
+        return true;
+      }
+      if (player.hp <= 0) {
+        gameOver = true;
+        appendLog(`💀 战败！${player.name} 倒在了 ${enemy.name} 面前……`);
+        return true;
+      }
+      return false;
+    }
+
+    function onPlayerTurn(action) {
+      if (gameOver) return;
+      appendLog(`=== 第 ${turn} 回合 ===`);
+      executeAction(player, enemy, action);
+      if (!checkEnd()) {
+        executeAction(enemy, player, chooseEnemyAction());
+        checkEnd();
+      }
+      turn += 1;
+      updateUI();
+    }
+
+    function startBattle() {
+      const keys = Object.keys(ROSTER);
+      const enemyKey = keys[Math.floor(Math.random() * keys.length)];
+      player = makeUnit(selectedKey);
+      enemy = makeUnit(enemyKey);
+      turn = 1;
+      gameOver = false;
+      document.getElementById("log").innerHTML = "";
+      appendLog(`战斗开始！${player.name} VS ${enemy.name}！`);
+      updateUI();
+    }
+
+    startBattle();
+  </script>
+</body>
+</html>
